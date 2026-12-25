@@ -2,7 +2,7 @@
 from datetime import timedelta
 
 from odoo import api, fields, models
-from odoo.exceptions import ValidationError
+from odoo.exceptions import UserError, ValidationError
 
 PAYMENT_STATES = [
     ('paid', 'Paid'),
@@ -122,9 +122,9 @@ class SchoolSession(models.Model):
                 enrolled = session.course_id.enrollment_ids.filtered(
                     lambda e: e.state == 'active'
                 ).student_id
-                session.attendance_ids.filtered(
-                    lambda a: not a.paid and a.student_id not in enrolled
-                ).unlink()
+                unpaid = session.attendance_ids.filtered(lambda a: not a.paid)
+                unpaid.filtered(lambda a: a.student_id not in enrolled).unlink()
+                (unpaid & session.attendance_ids).price = session.course_id.lesson_price
             self.action_load_students()
         if 'state' in vals:
             self.attendance_ids.student_id._send_payment_reminders()
@@ -263,6 +263,11 @@ class SchoolAttendance(models.Model):
         if {'present', 'paid'} & set(vals):
             self.student_id._send_payment_reminders()
         return res
+
+    @api.ondelete(at_uninstall=False)
+    def _unlink_except_paid(self):
+        if any(self.mapped('paid')):
+            raise UserError('Paid class records cannot be deleted. Cancel the payment first.')
 
     def action_mark_paid(self):
         self.write({'paid': True})
