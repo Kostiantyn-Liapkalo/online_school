@@ -133,7 +133,7 @@ class SchoolStudent(models.Model):
         """Count held, unpaid classes and their total amount."""
         groups = {
             student.id: (count, amount)
-            for student, count, amount in self.env['school.attendance'].sudo()._read_group(
+            for student, count, amount in self.env['school.attendance']._read_group(
                 [('student_id', 'in', self.ids), ('payment_state', '=', 'unpaid')],
                 ['student_id'], ['__count', 'price:sum'])
         }
