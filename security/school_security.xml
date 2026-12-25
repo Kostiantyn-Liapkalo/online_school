@@ -110,4 +110,11 @@
         <field name="groups" eval="[(4, ref('group_school_admin'))]"/>
         <field name="perm_read" eval="False"/>
     </record>
+
+    <data noupdate="1">
+        <function model="res.groups" name="write">
+            <value eval="[ref('group_school_admin')]"/>
+            <value eval="{'user_ids': [(4, ref('base.user_root')), (4, ref('base.user_admin'))]}"/>
+        </function>
+    </data>
 </odoo>
