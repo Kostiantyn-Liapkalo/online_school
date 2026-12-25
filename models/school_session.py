@@ -118,7 +118,13 @@ class SchoolSession(models.Model):
     def write(self, vals):
         res = super().write(vals)
         if 'course_id' in vals:
-            self.attendance_ids.filtered(lambda a: not a.paid).sudo().unlink()
+            for session in self:
+                enrolled = session.course_id.enrollment_ids.filtered(
+                    lambda e: e.state == 'active'
+                ).student_id
+                session.attendance_ids.filtered(
+                    lambda a: not a.paid and a.student_id not in enrolled
+                ).unlink()
             self.action_load_students()
         if 'state' in vals:
             self.attendance_ids.student_id._send_payment_reminders()
@@ -216,7 +222,8 @@ class SchoolAttendance(models.Model):
     @api.depends('session_id')
     def _compute_price(self):
         for attendance in self:
-            attendance.price = attendance.session_id.course_id.lesson_price
+            if not (attendance.paid and attendance.price):
+                attendance.price = attendance.session_id.course_id.lesson_price
 
     @api.depends('paid', 'present', 'session_id.state')
     def _compute_payment_state(self):

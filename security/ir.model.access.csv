@@ -28,5 +28,5 @@ school_session_teacher,school.session teacher access,model_school_session,online
 school_session_student,school.session student access,model_school_session,online_school.group_school_student,1,0,0,0
 
 school_attendance_admin,school.attendance admin access,model_school_attendance,online_school.group_school_admin,1,1,1,1
-school_attendance_teacher,school.attendance teacher access,model_school_attendance,online_school.group_school_teacher,1,1,1,0
+school_attendance_teacher,school.attendance teacher access,model_school_attendance,online_school.group_school_teacher,1,1,1,1
 school_attendance_student,school.attendance student access,model_school_attendance,online_school.group_school_student,1,0,0,0
