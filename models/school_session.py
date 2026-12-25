@@ -117,6 +117,9 @@ class SchoolSession(models.Model):
 
     def write(self, vals):
         res = super().write(vals)
+        if 'course_id' in vals:
+            self.attendance_ids.filtered(lambda a: not a.paid).sudo().unlink()
+            self.action_load_students()
         if 'state' in vals:
             self.attendance_ids.student_id._send_payment_reminders()
         return res
