@@ -2,6 +2,7 @@
 from datetime import timedelta
 
 from odoo import fields
+from odoo.exceptions import UserError
 from odoo.tests.common import TransactionCase, tagged
 
 
@@ -101,7 +102,9 @@ class TestSchoolPayment(TransactionCase):
         self.course.lesson_price = 400.0
         self.assertEqual(session.attendance_ids.mapped('price'), [250.0, 250.0])
 
-        course_2 = self.env['school.course'].create({'name': 'Other Course', 'teacher_id': self.teacher.id})
+        course_2 = self.env['school.course'].create({
+            'name': 'Other Course', 'teacher_id': self.teacher.id, 'lesson_price': 500.0,
+        })
         self.env['school.enrollment'].create({
             'student_id': other.id, 'course_id': course_2.id, 'state': 'active',
         })
@@ -109,3 +112,12 @@ class TestSchoolPayment(TransactionCase):
         session.course_id = course_2
         self.assertEqual(session.attendance_ids.student_id, other)
         self.assertFalse(session.attendance_ids.present, 'Absence kept for students in both courses')
+        self.assertEqual(session.attendance_ids.price, 500.0)
+
+    def test_paid_record_cannot_be_deleted(self):
+        attendance = self._create_sessions(1).attendance_ids
+        attendance.action_mark_paid()
+        with self.assertRaises(UserError):
+            attendance.unlink()
+        attendance.action_mark_unpaid()
+        attendance.unlink()
