@@ -3,101 +3,247 @@
 ![Odoo Version](https://img.shields.io/badge/Odoo-19.0-blue.svg)
 ![License](https://img.shields.io/badge/license-LGPL--3-green.svg)
 
-A comprehensive Learning Management System (LMS) for Odoo 19.0.
+Система онлайн-школи для Odoo 19: курси, уроки, учні, викладачі, зарахування, розклад занять, облік оплати за кожне заняття й автоматичні нагадування боржникам.
 
-## Overview
+## Зміст
 
-Online School is a complete learning management system that enables organizations to create and manage online courses, enroll students, track progress, and issue completion certificates.
+1. [Що вміє модуль](#що-вміє-модуль)
+2. [Встановлення на сервер](#встановлення-на-сервер)
+3. [Перший вхід і ролі](#перший-вхід-і-ролі)
+4. [Налаштування пошти для нагадувань](#налаштування-пошти-для-нагадувань)
+5. [Робота щодня: покроково](#робота-щодня-покроково)
+6. [Кольори оплати](#кольори-оплати)
+7. [Нагадування про борг](#нагадування-про-борг)
+8. [Оновлення модуля](#оновлення-модуля)
+9. [Відомі обмеження](#відомі-обмеження)
+10. [Технічні дані](#технічні-дані)
 
-## Features
+## Що вміє модуль
 
-### Courses
-- Create and manage courses with lessons
-- Set difficulty levels (Beginner, Intermediate, Advanced)
-- Schedule start and end dates
-- Track enrollment statistics
+| Розділ | Що там є |
+|---|---|
+| Курси | Назва, код, рівень, дати, викладач, **ціна одного заняття**, статус (Draft / Published / Archived) |
+| Уроки | Навчальний матеріал курсу: відео, текст, тест, завдання; порядок і статус |
+| Учні та викладачі | Картки людей, прив'язані до контактів Odoo |
+| Зарахування | Учень ↔ курс, статус, прогрес, оцінка, PDF-сертифікат |
+| Розклад | Календар занять курсу, відмітка «проведено», список присутніх |
+| Оплати | Окремий запис «учень × заняття» з ціною й оплатою; кольори червоний / зелений / сірий |
+| Нагадування | Лист учню, коли в нього 5 і більше несплачених занять (не частіше ніж раз на 7 днів) |
 
-### Students
-- Student registration linked to partners
-- Enrollment management
-- Progress tracking
-- Completion certificates
+## Встановлення на сервер
 
-### Teachers
-- Teacher profiles with specializations
-- Qualification tracking
-- Course assignments
-- Student count per teacher
+Модуль потребує **Odoo 19** і стороннього модуля **`web_responsive`** з [OCA/web](https://github.com/OCA/web/tree/19.0/web_responsive) (адаптивний інтерфейс). Без `web_responsive` Online School не встановиться.
 
-### Lessons
-- Multi-format content support (Video, Text, Quiz, Assignment)
-- Sequenced lesson ordering
-- Free preview options
-- Required vs optional lessons
+### Варіант А. Новий сервер з Docker (рекомендовано)
 
-### Enrollments
-- Student-course linking
-- Progress percentage tracking
-- Grade management
-- Certificate issuance
+Підходить для чистого сервера Ubuntu 22.04/24.04.
 
-## Installation
-
-1. Download the module and place it in your Odoo addons directory
-2. Add the `web_responsive` module from [OCA/web](https://github.com/OCA/web/tree/19.0/web_responsive) (branch `19.0`) to your addons path:
+1. Встановіть Docker:
    ```bash
-   git clone --depth 1 -b 19.0 https://github.com/OCA/web.git
-   cp -r web/web_responsive /path/to/addons/
+   curl -fsSL https://get.docker.com | sudo sh
+   sudo usermod -aG docker $USER   # потім вийдіть і зайдіть знову
    ```
-3. Update the apps list in Odoo
-4. Install the `Online School` module (`web_responsive` is installed automatically)
-5. Demo data will be automatically loaded
+2. Підготуйте папки й завантажте модулі:
+   ```bash
+   mkdir -p ~/odoo/addons && cd ~/odoo
+   git clone https://github.com/Kostiantyn-Liapkalo/online_school.git addons/online_school
+   git clone --depth 1 -b 19.0 https://github.com/OCA/web.git /tmp/oca_web
+   cp -r /tmp/oca_web/web_responsive addons/
+   ```
+3. Створіть `~/odoo/docker-compose.yml` (замініть `ЗМІНІТЬ_ПАРОЛЬ` на свій пароль):
+   ```yaml
+   services:
+     db:
+       image: postgres:16
+       restart: unless-stopped
+       environment:
+         POSTGRES_USER: odoo
+         POSTGRES_PASSWORD: ЗМІНІТЬ_ПАРОЛЬ
+         POSTGRES_DB: postgres
+       volumes: [db-data:/var/lib/postgresql/data]
+     odoo:
+       image: odoo:19
+       restart: unless-stopped
+       depends_on: [db]
+       ports: ["8069:8069"]
+       environment:
+         HOST: db
+         USER: odoo
+         PASSWORD: ЗМІНІТЬ_ПАРОЛЬ
+       volumes:
+         - ./addons:/mnt/extra-addons
+         - odoo-data:/var/lib/odoo
+   volumes:
+     db-data:
+     odoo-data:
+   ```
+4. Створіть базу й встановіть модуль (тут база називається `school`):
+   ```bash
+   docker compose up -d db
+   docker compose run --rm odoo odoo -d school -i online_school --without-demo=all --stop-after-init
+   docker compose up -d odoo
+   ```
+   Щоб отримати навчальні демо-дані (курси, учні, заняття), приберіть `--without-demo=all`. Для реальної роботи демо-дані не потрібні.
+5. Відкрийте `http://IP-сервера:8069`. Логін `admin`, пароль `admin`. **Одразу змініть пароль**: аватар угорі праворуч → My Preferences → Account Security → Change Password.
+6. Для роботи через інтернет поставте перед Odoo nginx з HTTPS (наприклад, Let's Encrypt) і закрийте порт 8069 ззовні.
 
-## Configuration
+### Варіант Б. Odoo 19 уже встановлений
 
-### User Groups
+1. Скопіюйте папки `online_school` і `web_responsive` у будь-який каталог зі списку `addons_path` у вашому `odoo.conf`:
+   ```bash
+   git clone https://github.com/Kostiantyn-Liapkalo/online_school.git /path/to/addons/online_school
+   git clone --depth 1 -b 19.0 https://github.com/OCA/web.git /tmp/oca_web
+   cp -r /tmp/oca_web/web_responsive /path/to/addons/
+   ```
+2. Перезапустіть Odoo.
+3. Увімкніть режим розробника: Settings → внизу сторінки **Activate the developer mode**.
+4. Apps → **Update Apps List** → знайдіть «Online School» → **Activate**. `web_responsive` встановиться автоматично.
 
-- **School Administrator**: Full access to all features
-- **School Teacher**: Manage courses, students, and content
-- **School Student**: View courses and track own progress
+## Перший вхід і ролі
 
-No additional configuration required. The module is ready to use after installation.
+Після встановлення в головному меню з'являється **Online School**. Користувач `admin` отримує роль School Administrator автоматично.
 
-## Usage
+| Роль | Що може |
+|---|---|
+| **School Administrator** | Усе: створювати й видаляти курси, учнів, викладачів, заняття, оплати |
+| **School Teacher** | Бачить і редагує курси, учнів і зарахування; створює й змінює заняття **лише своїх курсів**; відмічає присутність і оплату |
+| **School Student** | Лише перегляд; бачить тільки свої зарахування й свої оплати |
 
-1. **Create Teachers**: Register teachers with their specializations
-2. **Create Courses**: Define courses with lessons and assign teachers
-3. **Register Students**: Add students to the system
-4. **Create Enrollments**: Enroll students in courses
-5. **Track Progress**: Monitor student completion and grades
+Ролі успадковуються: адміністратор має також права викладача, викладач — права учня.
 
-## Technical Specifications
+**Як дати людині доступ до Odoo**
 
-- **Dependencies**: base, mail, contacts, web_responsive (OCA/web)
-- **Models**: school.course, school.student, school.teacher, school.enrollment, school.lesson
-- **Odoo Version**: 19.0
-- **License**: LGPL-3
+1. Settings → Users & Companies → Users → **New**. Вкажіть ім'я та email (це буде логін) і збережіть.
+2. Увімкніть режим розробника. Відкрийте Settings → Users & Companies → **Groups**, знайдіть групу **School Student**, **School Teacher** або **School Administrator**, на вкладці Users натисніть **Add a line** і додайте користувача. Збережіть.
+3. Odoo створює контакт для цього користувача. Створюючи картку учня чи викладача, у полі контакту виберіть саме цей контакт. Так Odoo знатиме, що ці записи належать цьому користувачеві.
 
-## Supported Versions
+Учнів і викладачів можна вести й без входу в Odoo: тоді достатньо картки з контактом.
 
-- Odoo 19.0
+## Налаштування пошти для нагадувань
 
-## Demo Data
+Без цього нагадування створюються, але **не відправляються**.
 
-The module includes demo data with:
+1. Увімкніть режим розробника.
+2. Settings → Technical → Email → **Outgoing Mail Servers** → New.
+3. Вкажіть SMTP вашої пошти (наприклад, Gmail: `smtp.gmail.com`, порт 587, TLS, логін і пароль застосунку).
+4. Натисніть **Test Connection**, потім збережіть.
 
-- 2 demo teachers
-- 2 demo students
-- 2 published courses with lessons
-- 2 sample enrollments
+Перевірити листи в черзі: Settings → Technical → Email → **Emails**.
 
-## Credits
+## Робота щодня: покроково
 
-### Author
+### 1. Викладачі
 
-- **Kostiantyn Liapkalo** - *Initial work*
+Online School → People → **Teachers** → New. Обов'язкове поле — контакт (ім'я, email, телефон беруться з нього). Номер викладача заповнюється автоматично.
 
-## License
+### 2. Курс і ціна заняття
 
-This module is licensed under the LGPL-3 License.
-See https://www.gnu.org/licenses/lgpl-3.0.en.html for details.
+Online School → Courses → **All Courses** → New.
+
+- Заповніть назву, викладача, рівень і дати.
+- У полі **Price per Class** вкажіть ціну одного заняття. Саме ця сума нараховується учню за кожне проведене заняття.
+- Натисніть **Publish**, коли курс готовий.
+
+Ціну можна змінити будь-коли. Нова ціна діє лише для нових занять, уже нараховані суми не змінюються.
+
+### 3. Уроки (матеріали курсу)
+
+Online School → Courses → **Lessons** → New. Виберіть курс, тип матеріалу й порядок. Урок — це навчальний зміст. Конкретне заняття за розкладом створюється окремо (крок 6).
+
+### 4. Учні
+
+Online School → People → **Students** → New. Обов'язкове поле — контакт. **Email у контакті потрібен**, щоб учень отримував нагадування.
+
+### 5. Зарахування учнів на курс
+
+Online School → Enrollments → **Enroll Students**:
+
+1. Виберіть курс і одного чи кількох учнів → **Enroll Students**.
+2. Зарахування створюються в статусі **Draft**. Відкрийте кожне й натисніть **Activate**.
+
+> Важливо: до занять автоматично додаються лише учні з **активним** (Active) зарахуванням.
+
+Інші кнопки зарахування: **Complete** (курс завершено), **Suspend**, **Drop** (учень вибув), **Issue Certificate** (сертифікат). Список зарахувань курсу видно в картці курсу та в картці учня.
+
+### 6. Розклад занять
+
+Online School → Schedule → **Class Calendar**.
+
+1. Клацніть у календарі на потрібний день і час (або **New**).
+2. Вкажіть назву, курс, за бажанням урок, початок і кінець.
+3. Збережіть. Усі учні з активним зарахуванням на курс додаються в список заняття автоматично.
+
+Якщо учня зарахували вже після створення заняття, натисніть у занятті **Load Enrolled Students**.
+
+Із картки курсу в календар можна перейти кнопкою **Classes**.
+
+### 7. Після заняття: присутність і оплата
+
+1. Відкрийте заняття. Зніміть галочку присутності з тих, кого не було: за відсутність гроші не нараховуються.
+2. Натисніть **Mark as Held**. Для кожного присутнього учня заняття стає **несплаченим (червоним)**.
+3. Коли учень платить, натисніть **Paid** у його рядку. Рядок стає зеленим, дата оплати проставляється автоматично.
+4. Помилилися — **Cancel Payment** повертає «несплачено».
+
+Інші кнопки заняття: **Cancel** (заняття скасоване, нічого не нараховується), **Set to Planned** (повернути в план).
+
+### 8. Контроль оплат
+
+Online School → Schedule → **Student Payments** — усі записи «учень × заняття» в календарі або списку. Фільтри **Unpaid** / **Paid** / **Not Charged Yet** і групування за учнем або курсом.
+
+У картці учня:
+
+- кнопка **Unpaid Classes** — кількість несплачених занять, з неї відкривається їх список;
+- поле **Tuition Debt** — загальна сума до оплати;
+- поле **Last Payment Reminder** — коли надіслано останнє нагадування.
+
+Сплачений запис не можна видалити, спочатку скасуйте оплату.
+
+## Кольори оплати
+
+| Колір | Стан | Коли |
+|---|---|---|
+| Зелений | Paid | Заняття сплачене |
+| Червоний | Unpaid | Заняття проведене (Held), учень був присутній і не заплатив |
+| Сірий | Not Charged Yet | Заняття ще не проведене, скасоване або учня не було |
+
+У календарі **Class Calendar** заняття червоне, якщо хоча б один присутній учень його не сплатив.
+
+## Нагадування про борг
+
+- Коли в учня **5 і більше** несплачених занять, Odoo автоматично надсилає йому лист «Reminder: you have N unpaid classes» з кількістю занять і сумою боргу.
+- Перевірка запускається після кожної відмітки «проведено» чи зміни оплати, а також щодня (заплановане завдання «Online School: Unpaid Class Reminders»).
+- Одному учню лист надсилається **не частіше ніж раз на 7 днів**. Дату останнього нагадування видно в картці учня.
+- Учню без email лист не надсилається.
+
+Змінити текст листа: Settings → Technical → Email → **Email Templates** → «Online School: Payment Reminder» (потрібен режим розробника).
+
+## Оновлення модуля
+
+Коли в репозиторії з'являються зміни:
+
+```bash
+cd ~/odoo/addons/online_school && git pull
+cd ~/odoo
+docker compose run --rm odoo odoo -d school -u online_school --stop-after-init
+docker compose restart odoo
+```
+
+Без Docker: оновіть папку модуля, потім Apps → Online School → **Upgrade**.
+
+Перед оновленням робочої бази зробіть резервну копію: `http://IP-сервера:8069/web/database/manager` → **Backup**.
+
+## Відомі обмеження
+
+- Меню **Enrollments** відкриває лише майстер «Enroll Students»; список зарахувань дивіться в картках курсу й учня.
+- Вигляд Kanban для зарахувань може показувати помилку `Missing 'card' template`, користуйтеся списком.
+- Сертифікат можна надрукувати й для незавершеного зарахування — перевіряйте статус перед видачею.
+- Ціни демо-даних не з'являються в уже встановленій базі після оновлення модуля; задайте ціну курсу вручну.
+
+## Технічні дані
+
+- **Odoo**: 19.0
+- **Залежності**: base, mail, contacts, web_responsive (OCA/web)
+- **Моделі**: school.course, school.lesson, school.student, school.teacher, school.enrollment, school.session (заняття), school.attendance (учень × заняття, оплата)
+- **Ліцензія**: LGPL-3
+
+Автор: **Kostiantyn Liapkalo**. Ліцензія LGPL-3, див. https://www.gnu.org/licenses/lgpl-3.0.en.html
