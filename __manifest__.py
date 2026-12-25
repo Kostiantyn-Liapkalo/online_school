@@ -37,7 +37,7 @@ through the dedicated menu.
     'author': 'Kostiantyn Liapkalo',
     'website': 'https://github.com/kostiantyn-liapkalo',
     'license': 'LGPL-3',
-    'depends': ['base', 'mail', 'contacts'],
+    'depends': ['base', 'mail', 'contacts', 'web_responsive'],
     'data': [
         'security/school_security.xml',
         'security/ir.model.access.csv',
