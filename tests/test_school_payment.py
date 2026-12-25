@@ -85,3 +85,25 @@ class TestSchoolPayment(TransactionCase):
         self.student.last_payment_reminder = fields.Datetime.now() - timedelta(days=8)
         self.env['school.student']._cron_send_payment_reminders()
         self.assertEqual(len(self._reminders()), 2)
+
+    def test_roster_and_price(self):
+        partner = self.env['res.partner'].create({'name': 'Other', 'email': 'other@example.com'})
+        other = self.env['school.student'].create({'partner_id': partner.id})
+        self.env['school.enrollment'].create({
+            'student_id': other.id, 'course_id': self.course.id, 'state': 'active',
+        })
+        session = self.env['school.session'].create({
+            'name': 'Partial', 'course_id': self.course.id,
+            'attendance_ids': [(0, 0, {'student_id': self.student.id})],
+        })
+        self.assertEqual(session.attendance_ids.student_id, self.student | other)
+
+        self.course.lesson_price = 400.0
+        self.assertEqual(session.attendance_ids.mapped('price'), [250.0, 250.0])
+
+        course_2 = self.env['school.course'].create({'name': 'Other Course', 'teacher_id': self.teacher.id})
+        self.env['school.enrollment'].create({
+            'student_id': other.id, 'course_id': course_2.id, 'state': 'active',
+        })
+        session.course_id = course_2
+        self.assertEqual(session.attendance_ids.student_id, other)
