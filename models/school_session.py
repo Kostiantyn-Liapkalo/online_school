@@ -210,11 +210,10 @@ class SchoolAttendance(models.Model):
         'A student can only be listed once per class.',
     )
 
-    @api.depends('session_id.course_id.lesson_price')
+    @api.depends('session_id')
     def _compute_price(self):
         for attendance in self:
-            if not attendance.paid:
-                attendance.price = attendance.session_id.course_id.lesson_price
+            attendance.price = attendance.session_id.course_id.lesson_price
 
     @api.depends('paid', 'present', 'session_id.state')
     def _compute_payment_state(self):
