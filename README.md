@@ -44,9 +44,14 @@ Online School is a complete learning management system that enables organization
 ## Installation
 
 1. Download the module and place it in your Odoo addons directory
-2. Update the apps list in Odoo
-3. Install the `Online School` module
-4. Demo data will be automatically loaded
+2. Add the `web_responsive` module from [OCA/web](https://github.com/OCA/web/tree/19.0/web_responsive) (branch `19.0`) to your addons path:
+   ```bash
+   git clone --depth 1 -b 19.0 https://github.com/OCA/web.git
+   cp -r web/web_responsive /path/to/addons/
+   ```
+3. Update the apps list in Odoo
+4. Install the `Online School` module (`web_responsive` is installed automatically)
+5. Demo data will be automatically loaded
 
 ## Configuration
 
@@ -68,7 +73,7 @@ No additional configuration required. The module is ready to use after installat
 
 ## Technical Specifications
 
-- **Dependencies**: base, mail, contacts
+- **Dependencies**: base, mail, contacts, web_responsive (OCA/web)
 - **Models**: school.course, school.student, school.teacher, school.enrollment, school.lesson
 - **Odoo Version**: 19.0
 - **License**: LGPL-3
