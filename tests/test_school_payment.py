@@ -105,5 +105,7 @@ class TestSchoolPayment(TransactionCase):
         self.env['school.enrollment'].create({
             'student_id': other.id, 'course_id': course_2.id, 'state': 'active',
         })
+        session.attendance_ids.filtered(lambda a: a.student_id == other).present = False
         session.course_id = course_2
         self.assertEqual(session.attendance_ids.student_id, other)
+        self.assertFalse(session.attendance_ids.present, 'Absence kept for students in both courses')
