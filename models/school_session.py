@@ -112,7 +112,7 @@ class SchoolSession(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         sessions = super().create(vals_list)
-        sessions.filtered(lambda s: not s.attendance_ids).action_load_students()
+        sessions.action_load_students()
         return sessions
 
     def write(self, vals):
