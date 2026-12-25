@@ -50,7 +50,14 @@
    git clone --depth 1 -b 19.0 https://github.com/OCA/web.git /tmp/oca_web
    cp -r /tmp/oca_web/web_responsive addons/
    ```
-3. Створіть `~/odoo/docker-compose.yml` (замініть `ЗМІНІТЬ_ПАРОЛЬ` на свій пароль):
+3. Створіть `~/odoo/odoo.conf` з майстер-паролем. Він захищає менеджер баз даних (створення, видалення, резервні копії), тому вигадайте окремий складний пароль:
+   ```ini
+   [options]
+   addons_path = /mnt/extra-addons
+   data_dir = /var/lib/odoo
+   admin_passwd = ЗМІНІТЬ_МАЙСТЕР_ПАРОЛЬ
+   ```
+4. Створіть `~/odoo/docker-compose.yml` (замініть `ЗМІНІТЬ_ПАРОЛЬ` на свій пароль до бази). Порт 8069 відкритий лише на самому сервері, тож поки не змінено стандартний пароль `admin`, ззовні до Odoo ніхто не дістанеться:
    ```yaml
    services:
      db:
@@ -65,27 +72,32 @@
        image: odoo:19
        restart: unless-stopped
        depends_on: [db]
-       ports: ["8069:8069"]
+       ports: ["127.0.0.1:8069:8069"]
        environment:
          HOST: db
          USER: odoo
          PASSWORD: ЗМІНІТЬ_ПАРОЛЬ
        volumes:
          - ./addons:/mnt/extra-addons
+         - ./odoo.conf:/etc/odoo/odoo.conf:ro
          - odoo-data:/var/lib/odoo
    volumes:
      db-data:
      odoo-data:
    ```
-4. Створіть базу й встановіть модуль (тут база називається `school`):
+5. Створіть базу й встановіть модуль (тут база називається `school`):
    ```bash
    docker compose up -d db
    docker compose run --rm odoo odoo -d school -i online_school --without-demo=all --stop-after-init
    docker compose up -d odoo
    ```
    Щоб отримати навчальні демо-дані (курси, учні, заняття), приберіть `--without-demo=all`. Для реальної роботи демо-дані не потрібні.
-5. Відкрийте `http://IP-сервера:8069`. Логін `admin`, пароль `admin`. **Одразу змініть пароль**: аватар угорі праворуч → My Preferences → Account Security → Change Password.
-6. Для роботи через інтернет поставте перед Odoo nginx з HTTPS (наприклад, Let's Encrypt) і закрийте порт 8069 ззовні.
+6. На своєму комп'ютері відкрийте SSH-тунель до сервера:
+   ```bash
+   ssh -L 8069:localhost:8069 user@IP-сервера
+   ```
+   і зайдіть у браузері на `http://localhost:8069`. Логін `admin`, пароль `admin`. **Одразу змініть пароль**: аватар угорі праворуч → My Preferences → Account Security → Change Password.
+7. Лише після цього відкривайте доступ через інтернет: поставте перед Odoo nginx з HTTPS (наприклад, Let's Encrypt), який перенаправляє запити на `127.0.0.1:8069`.
 
 ### Варіант Б. Odoo 19 уже встановлений
 
@@ -95,7 +107,7 @@
    git clone --depth 1 -b 19.0 https://github.com/OCA/web.git /tmp/oca_web
    cp -r /tmp/oca_web/web_responsive /path/to/addons/
    ```
-2. Перезапустіть Odoo.
+2. Переконайтеся, що в `odoo.conf` задано власний `admin_passwd` (майстер-пароль менеджера баз даних), і перезапустіть Odoo.
 3. Увімкніть режим розробника: Settings → внизу сторінки **Activate the developer mode**.
 4. Apps → **Update Apps List** → знайдіть «Online School» → **Activate**. `web_responsive` встановиться автоматично.
 
@@ -230,7 +242,7 @@ docker compose restart odoo
 
 Без Docker: оновіть папку модуля, потім Apps → Online School → **Upgrade**.
 
-Перед оновленням робочої бази зробіть резервну копію: `http://IP-сервера:8069/web/database/manager` → **Backup**.
+Перед оновленням робочої бази зробіть резервну копію: `/web/database/manager` → **Backup** (потрібен майстер-пароль з `odoo.conf`).
 
 ## Відомі обмеження
 
