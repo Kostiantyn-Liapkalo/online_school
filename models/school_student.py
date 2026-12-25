@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
+from datetime import timedelta
+
 from odoo import models, fields, api
 from odoo.exceptions import ValidationError
+
+from .school_session import REMINDER_INTERVAL_DAYS, REMINDER_THRESHOLD
 
 
 class SchoolStudent(models.Model):
@@ -90,11 +94,52 @@ class SchoolStudent(models.Model):
     )
     notes = fields.Text()
 
+    # Payments
+    attendance_ids = fields.One2many(
+        'school.attendance',
+        'student_id',
+        string='Classes'
+    )
+    currency_id = fields.Many2one(
+        'res.currency',
+        compute='_compute_currency_id'
+    )
+    unpaid_lesson_count = fields.Integer(
+        string='Unpaid Classes',
+        compute='_compute_debt'
+    )
+    debt = fields.Monetary(
+        string='Tuition Debt',
+        currency_field='currency_id',
+        compute='_compute_debt'
+    )
+    last_payment_reminder = fields.Datetime(
+        string='Last Payment Reminder',
+        readonly=True,
+        copy=False
+    )
+
     active = fields.Boolean(
         default=True
     )
 
     # Compute Methods
+    def _compute_currency_id(self):
+        for student in self:
+            student.currency_id = self.env.company.currency_id
+
+    @api.depends('attendance_ids.payment_state', 'attendance_ids.price')
+    def _compute_debt(self):
+        """Count held, unpaid classes and their total amount."""
+        groups = {
+            student.id: (count, amount)
+            for student, count, amount in self.env['school.attendance']._read_group(
+                [('student_id', 'in', self.ids), ('payment_state', '=', 'unpaid')],
+                ['student_id'], ['__count', 'price:sum'])
+        }
+        for student in self:
+            student.unpaid_lesson_count, student.debt = groups.get(student.id, (0, 0.0))
+
     @api.depends('enrollment_ids')
     def _compute_enrollment_count(self):
         """Count total enrollments."""
@@ -108,6 +153,34 @@ class SchoolStudent(models.Model):
             student.completed_courses = len(student.enrollment_ids.filtered(
                 lambda e: e.state == 'completed'
             ))
+
+    # Payment Reminders
+    def _send_payment_reminders(self):
+        """Email students with too many unpaid classes, at most once per interval."""
+        template = self.env.ref('online_school.mail_template_payment_reminder', raise_if_not_found=False)
+        if not template:
+            return
+        limit = fields.Datetime.now() - timedelta(days=REMINDER_INTERVAL_DAYS)
+        self.invalidate_recordset(['unpaid_lesson_count', 'debt'])
+        for student in self.sudo():
+            if student.unpaid_lesson_count < REMINDER_THRESHOLD or not student.email:
+                continue
+            if student.last_payment_reminder and student.last_payment_reminder > limit:
+                continue
+            template.send_mail(student.id)
+            student.last_payment_reminder = fields.Datetime.now()
+
+    @api.model
+    def _cron_send_payment_reminders(self):
+        self.env['school.attendance'].sudo().search(
+            [('payment_state', '=', 'unpaid')]
+        ).student_id._send_payment_reminders()
+
+    def action_view_payments(self):
+        """Open the payment calendar of the student."""
+        action = self.env['ir.actions.act_window']._for_xml_id('online_school.action_school_attendance')
+        action['domain'] = [('student_id', '=', self.id)]
+        return action
 
     # Constraints
     @api.constrains('partner_id')
