@@ -68,6 +68,7 @@
             <field name="description">&lt;p&gt;A comprehensive introduction to Python programming language. Covers basics, data structures, functions, and object-oriented programming.&lt;/p&gt;</field>
             <field name="difficulty">beginner</field>
             <field name="duration_hours">40</field>
+            <field name="lesson_price">300</field>
             <field name="start_date">2026-01-15</field>
             <field name="end_date">2026-03-15</field>
             <field name="state">published</field>
@@ -145,6 +146,55 @@
             <field name="course_id" ref="demo_course_2"/>
             <field name="state">draft</field>
             <field name="enrollment_date">2026-01-20</field>
+        </record>
+
+        <!-- Demo Class Schedule and Payments -->
+        <record id="demo_session_1" model="school.session">
+            <field name="name">Python Class 1</field>
+            <field name="course_id" ref="demo_course_1"/>
+            <field name="start" eval="(DateTime.today() - relativedelta(days=42)).strftime('%Y-%m-%d 09:00:00')"/>
+            <field name="state">done</field>
+            <field name="attendance_ids" eval="[(0, 0, {'student_id': ref('demo_student_1'), 'paid': True})]"/>
+        </record>
+        <record id="demo_session_2" model="school.session">
+            <field name="name">Python Class 2</field>
+            <field name="course_id" ref="demo_course_1"/>
+            <field name="start" eval="(DateTime.today() - relativedelta(days=35)).strftime('%Y-%m-%d 09:00:00')"/>
+            <field name="state">done</field>
+            <field name="attendance_ids" eval="[(0, 0, {'student_id': ref('demo_student_1'), 'paid': False})]"/>
+        </record>
+        <record id="demo_session_3" model="school.session">
+            <field name="name">Python Class 3</field>
+            <field name="course_id" ref="demo_course_1"/>
+            <field name="start" eval="(DateTime.today() - relativedelta(days=28)).strftime('%Y-%m-%d 09:00:00')"/>
+            <field name="state">done</field>
+            <field name="attendance_ids" eval="[(0, 0, {'student_id': ref('demo_student_1'), 'paid': False})]"/>
+        </record>
+        <record id="demo_session_4" model="school.session">
+            <field name="name">Python Class 4</field>
+            <field name="course_id" ref="demo_course_1"/>
+            <field name="start" eval="(DateTime.today() - relativedelta(days=21)).strftime('%Y-%m-%d 09:00:00')"/>
+            <field name="state">done</field>
+            <field name="attendance_ids" eval="[(0, 0, {'student_id': ref('demo_student_1'), 'paid': False})]"/>
+        </record>
+        <record id="demo_session_5" model="school.session">
+            <field name="name">Python Class 5</field>
+            <field name="course_id" ref="demo_course_1"/>
+            <field name="start" eval="(DateTime.today() - relativedelta(days=14)).strftime('%Y-%m-%d 09:00:00')"/>
+            <field name="state">done</field>
+            <field name="attendance_ids" eval="[(0, 0, {'student_id': ref('demo_student_1'), 'paid': False})]"/>
+        </record>
+        <record id="demo_session_6" model="school.session">
+            <field name="name">Python Class 6</field>
+            <field name="course_id" ref="demo_course_1"/>
+            <field name="start" eval="(DateTime.today() - relativedelta(days=7)).strftime('%Y-%m-%d 09:00:00')"/>
+            <field name="state">done</field>
+            <field name="attendance_ids" eval="[(0, 0, {'student_id': ref('demo_student_1'), 'paid': False})]"/>
+        </record>
+        <record id="demo_session_7" model="school.session">
+            <field name="name">Python Class 7</field>
+            <field name="course_id" ref="demo_course_1"/>
+            <field name="start" eval="(DateTime.today() + relativedelta(days=7)).strftime('%Y-%m-%d 09:00:00')"/>
         </record>
     </data>
 </odoo>

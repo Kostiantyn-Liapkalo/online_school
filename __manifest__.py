@@ -19,6 +19,8 @@ Features:
 * **Lessons**: Structured lesson content with video/text support
 * **Progress Tracking**: Student progress and completion tracking
 * **Certificates**: Generate completion certificates
+* **Schedule & Payments**: Class calendar, per-class payments (red = unpaid,
+  green = paid) and automatic reminders after 5 unpaid classes
 
 Technical Details:
 ------------------
@@ -40,12 +42,14 @@ through the dedicated menu.
         'security/school_security.xml',
         'security/ir.model.access.csv',
         'data/school_sequence.xml',
+        'data/school_payment_data.xml',
         'views/school_course_views.xml',
         'views/school_student_views.xml',
         'views/school_teacher_views.xml',
         'views/school_enrollment_views.xml',
         'views/school_lesson_views.xml',
         'views/school_menus.xml',
+        'views/school_session_views.xml',
         'wizards/school_enrollment_wizard_views.xml',
         'report/school_enrollment_report.xml',
     ],

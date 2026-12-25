@@ -1,0 +1,256 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Class Session Views -->
+    <record id="view_school_session_tree" model="ir.ui.view">
+        <field name="name">school.session.list</field>
+        <field name="model">school.session</field>
+        <field name="arch" type="xml">
+            <list decoration-danger="payment_state == 'unpaid'" decoration-success="payment_state == 'paid'" decoration-muted="state == 'cancelled'">
+                <field name="start"/>
+                <field name="name"/>
+                <field name="course_id"/>
+                <field name="teacher_id" optional="show"/>
+                <field name="state" widget="badge" decoration-success="state == 'done'" decoration-info="state == 'planned'"/>
+                <field name="payment_state" widget="badge" decoration-danger="payment_state == 'unpaid'" decoration-success="payment_state == 'paid'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_school_session_form" model="ir.ui.view">
+        <field name="name">school.session.form</field>
+        <field name="model">school.session</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_done" string="Mark as Held" type="object" class="oe_highlight" invisible="state != 'planned'"/>
+                    <button name="action_load_students" string="Load Enrolled Students" type="object" invisible="state == 'cancelled'"/>
+                    <button name="action_cancel" string="Cancel" type="object" invisible="state != 'planned'"/>
+                    <button name="action_plan" string="Set to Planned" type="object" invisible="state == 'planned'"/>
+                    <field name="state" widget="statusbar" statusbar_visible="planned,done"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1>
+                            <field name="name" placeholder="Class Topic"/>
+                        </h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="course_id"/>
+                            <field name="lesson_id"/>
+                            <field name="teacher_id"/>
+                        </group>
+                        <group>
+                            <field name="start"/>
+                            <field name="stop"/>
+                            <field name="payment_state" widget="badge" decoration-danger="payment_state == 'unpaid'" decoration-success="payment_state == 'paid'"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Attendance and Payments">
+                            <field name="attendance_ids">
+                                <list editable="bottom" decoration-danger="payment_state == 'unpaid'" decoration-success="payment_state == 'paid'">
+                                    <field name="student_id"/>
+                                    <field name="present" widget="boolean_toggle"/>
+                                    <field name="currency_id" column_invisible="1"/>
+                                    <field name="price"/>
+                                    <field name="paid" widget="boolean_toggle"/>
+                                    <field name="paid_date" optional="show"/>
+                                    <field name="payment_state" widget="badge" decoration-danger="payment_state == 'unpaid'" decoration-success="payment_state == 'paid'"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_school_session_calendar" model="ir.ui.view">
+        <field name="name">school.session.calendar</field>
+        <field name="model">school.session</field>
+        <field name="arch" type="xml">
+            <calendar string="Class Calendar" date_start="start" date_stop="stop" color="payment_color" mode="week" event_open_popup="1" quick_create="0">
+                <field name="course_id" filters="1"/>
+                <field name="teacher_id"/>
+                <field name="state"/>
+                <field name="payment_state"/>
+            </calendar>
+        </field>
+    </record>
+
+    <record id="view_school_session_search" model="ir.ui.view">
+        <field name="name">school.session.search</field>
+        <field name="model">school.session</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="course_id"/>
+                <field name="teacher_id"/>
+                <filter name="planned" string="Planned" domain="[('state', '=', 'planned')]"/>
+                <filter name="done" string="Held" domain="[('state', '=', 'done')]"/>
+                <group>
+                    <filter name="group_course" string="Course" context="{'group_by': 'course_id'}"/>
+                    <filter name="group_state" string="Status" context="{'group_by': 'state'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_school_session" model="ir.actions.act_window">
+        <field name="name">Class Calendar</field>
+        <field name="res_model">school.session</field>
+        <field name="view_mode">calendar,list,form</field>
+        <field name="search_view_id" ref="view_school_session_search"/>
+    </record>
+
+    <!-- Attendance and Payment Views -->
+    <record id="view_school_attendance_tree" model="ir.ui.view">
+        <field name="name">school.attendance.list</field>
+        <field name="model">school.attendance</field>
+        <field name="arch" type="xml">
+            <list decoration-danger="payment_state == 'unpaid'" decoration-success="payment_state == 'paid'" create="0">
+                <field name="start"/>
+                <field name="course_id"/>
+                <field name="session_id"/>
+                <field name="student_id"/>
+                <field name="present"/>
+                <field name="currency_id" column_invisible="1"/>
+                <field name="price" sum="Total"/>
+                <field name="paid" column_invisible="1"/>
+                <field name="paid_date" optional="show"/>
+                <field name="payment_state" widget="badge" decoration-danger="payment_state == 'unpaid'" decoration-success="payment_state == 'paid'"/>
+                <button name="action_mark_paid" type="object" string="Paid" icon="fa-check" invisible="paid" groups="online_school.group_school_teacher"/>
+                <button name="action_mark_unpaid" type="object" string="Cancel Payment" icon="fa-undo" invisible="not paid" groups="online_school.group_school_teacher"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_school_attendance_form" model="ir.ui.view">
+        <field name="name">school.attendance.form</field>
+        <field name="model">school.attendance</field>
+        <field name="arch" type="xml">
+            <form create="0">
+                <header>
+                    <button name="action_mark_paid" type="object" string="Mark as Paid" class="oe_highlight" invisible="paid" groups="online_school.group_school_teacher"/>
+                    <button name="action_mark_unpaid" type="object" string="Cancel Payment" invisible="not paid" groups="online_school.group_school_teacher"/>
+                    <field name="payment_state" widget="statusbar" statusbar_visible="pending,unpaid,paid"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="student_id"/>
+                            <field name="session_id"/>
+                            <field name="course_id"/>
+                            <field name="start"/>
+                        </group>
+                        <group>
+                            <field name="present"/>
+                            <field name="currency_id" invisible="1"/>
+                            <field name="price"/>
+                            <field name="paid"/>
+                            <field name="paid_date"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_school_attendance_calendar" model="ir.ui.view">
+        <field name="name">school.attendance.calendar</field>
+        <field name="model">school.attendance</field>
+        <field name="arch" type="xml">
+            <calendar string="Payment Calendar" date_start="start" date_stop="stop" color="payment_color" mode="month" create="0" event_open_popup="1">
+                <field name="student_id" filters="1"/>
+                <field name="course_id" filters="1"/>
+                <field name="price"/>
+                <field name="payment_state"/>
+            </calendar>
+        </field>
+    </record>
+
+    <record id="view_school_attendance_search" model="ir.ui.view">
+        <field name="name">school.attendance.search</field>
+        <field name="model">school.attendance</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="student_id"/>
+                <field name="course_id"/>
+                <filter name="unpaid" string="Unpaid" domain="[('payment_state', '=', 'unpaid')]"/>
+                <filter name="paid" string="Paid" domain="[('payment_state', '=', 'paid')]"/>
+                <filter name="pending" string="Not Charged Yet" domain="[('payment_state', '=', 'pending')]"/>
+                <group>
+                    <filter name="group_student" string="Student" context="{'group_by': 'student_id'}"/>
+                    <filter name="group_course" string="Course" context="{'group_by': 'course_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_school_attendance" model="ir.actions.act_window">
+        <field name="name">Student Payments</field>
+        <field name="res_model">school.attendance</field>
+        <field name="view_mode">calendar,list,form</field>
+        <field name="search_view_id" ref="view_school_attendance_search"/>
+    </record>
+
+    <!-- Course and Student Extensions -->
+    <record id="view_school_course_form_schedule" model="ir.ui.view">
+        <field name="name">school.course.form.schedule</field>
+        <field name="model">school.course</field>
+        <field name="inherit_id" ref="view_school_course_form"/>
+        <field name="arch" type="xml">
+            <field name="duration_hours" position="after">
+                <field name="currency_id" invisible="1"/>
+                <field name="lesson_price"/>
+            </field>
+            <xpath expr="//div[hasclass('oe_title')]" position="before">
+                <div class="oe_button_box" name="button_box">
+                    <button name="action_view_sessions" type="object" class="oe_stat_button" icon="fa-calendar">
+                        <field name="session_count" widget="statinfo" string="Classes"/>
+                    </button>
+                </div>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_school_student_form_payment" model="ir.ui.view">
+        <field name="name">school.student.form.payment</field>
+        <field name="model">school.student</field>
+        <field name="inherit_id" ref="view_school_student_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[hasclass('oe_title')]" position="before">
+                <div class="oe_button_box" name="button_box">
+                    <button name="action_view_payments" type="object" class="oe_stat_button" icon="fa-money">
+                        <field name="unpaid_lesson_count" widget="statinfo" string="Unpaid Classes"/>
+                    </button>
+                </div>
+            </xpath>
+            <field name="completed_courses" position="after">
+                <field name="currency_id" invisible="1"/>
+                <field name="debt" decoration-danger="debt > 0"/>
+                <field name="last_payment_reminder"/>
+            </field>
+        </field>
+    </record>
+
+    <!-- Menus -->
+    <menuitem id="menu_school_schedule"
+              name="Schedule"
+              parent="menu_school_root"
+              sequence="0"/>
+
+    <menuitem id="menu_school_sessions"
+              name="Class Calendar"
+              parent="menu_school_schedule"
+              action="action_school_session"
+              sequence="1"/>
+
+    <menuitem id="menu_school_attendance"
+              name="Student Payments"
+              parent="menu_school_schedule"
+              action="action_school_attendance"
+              sequence="2"/>
+</odoo>

@@ -88,6 +88,26 @@ class SchoolCourse(models.Model):
         ('advanced', 'Advanced')
     ], string='Difficulty Level', default='beginner')
 
+    # Schedule and Payments
+    currency_id = fields.Many2one(
+        'res.currency',
+        default=lambda self: self.env.company.currency_id,
+        required=True
+    )
+    lesson_price = fields.Monetary(
+        string='Price per Class',
+        currency_field='currency_id'
+    )
+    session_ids = fields.One2many(
+        'school.session',
+        'course_id',
+        string='Classes'
+    )
+    session_count = fields.Integer(
+        string='Number of Classes',
+        compute='_compute_session_count'
+    )
+
     active = fields.Boolean(
         default=True
     )
@@ -116,7 +136,20 @@ class SchoolCourse(models.Model):
                 lambda e: e.state == 'active'
             ))
 
+    @api.depends('session_ids')
+    def _compute_session_count(self):
+        """Count scheduled classes."""
+        for course in self:
+            course.session_count = len(course.session_ids)
+
     # Actions
+    def action_view_sessions(self):
+        """Open the class calendar of the course."""
+        action = self.env['ir.actions.act_window']._for_xml_id('online_school.action_school_session')
+        action['domain'] = [('course_id', '=', self.id)]
+        action['context'] = {'default_course_id': self.id}
+        return action
+
     def action_publish(self):
         """Publish the course."""
         self.write({'state': 'published'})
