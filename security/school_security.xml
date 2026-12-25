@@ -93,4 +93,21 @@
         <field name="domain_force">[(1, '=', 1)]</field>
         <field name="groups" eval="[(4, ref('group_school_admin'))]"/>
     </record>
+
+    <!-- Teachers can only change classes of the courses they teach -->
+    <record id="rule_school_session_teacher" model="ir.rule">
+        <field name="name">Teacher: Modify Own Course Classes</field>
+        <field name="model_id" ref="model_school_session"/>
+        <field name="domain_force">[('course_id.teacher_id.user_id', '=', user.id)]</field>
+        <field name="groups" eval="[(4, ref('group_school_teacher'))]"/>
+        <field name="perm_read" eval="False"/>
+    </record>
+
+    <record id="rule_school_session_admin" model="ir.rule">
+        <field name="name">Admin: Modify All Classes</field>
+        <field name="model_id" ref="model_school_session"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('group_school_admin'))]"/>
+        <field name="perm_read" eval="False"/>
+    </record>
 </odoo>
