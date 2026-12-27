@@ -153,7 +153,7 @@ This section is for a small school where one person runs everything: you are the
 1. **Change the `admin` password**: avatar in the top right → My Preferences → Account Security.
 2. **Set your company details**: Settings → Companies → your company. Set the name, email and **currency**. New courses use the company currency for class prices, and the company email is the sender of payment reminders.
 3. **Connect email** so reminders actually leave Odoo: see [Email setup for reminders](#email-setup-for-reminders).
-4. **Register yourself as a teacher**: Online School → People → Teachers → New → in *Contact* select the contact of your `admin` user ("Administrator"; rename it to your own name in Contacts first if you like). The **User** field fills in with your login.
+4. **Register yourself as a teacher**: Online School → People → Teachers → New → in *Contact* select the contact of your `admin` user ("Administrator", or "Mitchell Admin" in a database with demo data; rename it to your own name in Contacts first if you like). After saving, the **User** field shows your login.
 5. **Create your courses**: Online School → Courses → All Courses → New. Choose yourself as *Main Teacher*, set **Price per Class** and click **Publish**.
 6. **Add lessons** (optional, course material): Online School → Courses → Lessons.
 

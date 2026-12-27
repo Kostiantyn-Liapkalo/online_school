@@ -62,7 +62,6 @@
         <!-- Demo Courses -->
         <record id="demo_course_1" model="school.course">
             <field name="name">Introduction to Python Programming</field>
-            <field name="code">COURSE-0001</field>
             <field name="teacher_id" ref="demo_teacher_1"/>
             <field name="short_description">Learn Python programming from scratch.</field>
             <field name="description">&lt;p&gt;A comprehensive introduction to Python programming language. Covers basics, data structures, functions, and object-oriented programming.&lt;/p&gt;</field>
@@ -76,7 +75,6 @@
 
         <record id="demo_course_2" model="school.course">
             <field name="name">Advanced Data Analysis</field>
-            <field name="code">COURSE-0002</field>
             <field name="teacher_id" ref="demo_teacher_2"/>
             <field name="short_description">Master data analysis techniques and tools.</field>
             <field name="description">&lt;p&gt;Advanced course covering statistical analysis, data visualization, and practical applications using Python and R.&lt;/p&gt;</field>
@@ -130,7 +128,6 @@
 
         <!-- Demo Enrollments -->
         <record id="demo_enrollment_1" model="school.enrollment">
-            <field name="enrollment_number">ENR-00001</field>
             <field name="student_id" ref="demo_student_1"/>
             <field name="course_id" ref="demo_course_1"/>
             <field name="state">active</field>
@@ -141,7 +138,6 @@
         </record>
 
         <record id="demo_enrollment_2" model="school.enrollment">
-            <field name="enrollment_number">ENR-00002</field>
             <field name="student_id" ref="demo_student_2"/>
             <field name="course_id" ref="demo_course_2"/>
             <field name="state">draft</field>
