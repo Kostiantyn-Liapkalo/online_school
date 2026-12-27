@@ -297,6 +297,19 @@ class TestSchoolAccess(SchoolCase):
         with self.assertRaises(AccessError):
             Session.create({'name': 'New', 'course_id': self.other_course.id})
 
+    def test_teacher_edits_own_courses_only(self):
+        self.course.with_user(self.teacher_user).lesson_price = 50
+        with self.assertRaises(AccessError):
+            self.other_course.with_user(self.teacher_user).teacher_id = self.teacher
+
+    def test_archived_user_stays_linked(self):
+        self.student_user.active = False
+        self.assertEqual(self.student.user_id, self.student_user)
+        student = self._create_student('Returning Student')
+        user = new_test_user(self.env, login='returning', partner_id=student.partner_id.id)
+        user.active = False
+        self.assertEqual(student.user_id, user)
+
     def test_teacher_sees_own_course_payments_only(self):
         attendance = self.env['school.attendance'].with_user(self.teacher_user).search([])
         self.assertEqual(attendance.course_id, self.course)

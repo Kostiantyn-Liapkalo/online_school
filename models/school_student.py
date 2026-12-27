@@ -131,10 +131,11 @@ class SchoolStudent(models.Model):
         return super().create(vals_list)
 
     # Compute Methods
-    @api.depends('partner_id.user_ids')
+    @api.depends('partner_id.user_ids.active')
     def _compute_user_id(self):
         for record in self:
-            record.user_id = record.partner_id.user_ids[:1]
+            users = record.partner_id.with_context(active_test=False).user_ids
+            record.user_id = users.filtered('active')[:1] or users[:1]
 
     def _compute_currency_id(self):
         for student in self:
