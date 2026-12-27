@@ -24,11 +24,6 @@ class SchoolEnrollmentWizard(models.TransientModel):
         required=True,
         help='Students to enroll in the course'
     )
-    teacher_id = fields.Many2one(
-        'school.teacher',
-        string='Teacher',
-        help='Teacher assigned to the enrollments'
-    )
     enrollment_date = fields.Date(
         default=fields.Date.today,
         required=True,
@@ -45,27 +40,24 @@ class SchoolEnrollmentWizard(models.TransientModel):
             dict: Action to display created enrollments
         """
         self.ensure_one()
-        enrollment_obj = self.env['school.enrollment']
-        enrollment_ids = []
+        already_enrolled = self.course_id.enrollment_ids.filtered(
+            lambda e: e.state not in ('dropped', 'completed')
+        ).student_id
+        enrollments = self.env['school.enrollment'].create([{
+            'student_id': student.id,
+            'course_id': self.course_id.id,
+            'enrollment_date': self.enrollment_date,
+            'notes': self.notes,
+            'state': 'draft',
+        } for student in self.student_ids - already_enrolled])
 
-        for student in self.student_ids:
-            enrollment = enrollment_obj.create({
-                'student_id': student.id,
-                'course_id': self.course_id.id,
-                'teacher_id': self.teacher_id.id or self.course_id.teacher_id.id,
-                'enrollment_date': self.enrollment_date,
-                'notes': self.notes,
-                'state': 'draft',
-            })
-            enrollment_ids.append(enrollment.id)
-
-        if enrollment_ids:
+        if enrollments:
             return {
                 'name': 'Enrollments',
                 'type': 'ir.actions.act_window',
                 'res_model': 'school.enrollment',
                 'view_mode': 'list,form',
-                'domain': [('id', 'in', enrollment_ids)],
+                'domain': [('id', 'in', enrollments.ids)],
                 'target': 'current',
             }
         return {'type': 'ir.actions.act_window_close'}

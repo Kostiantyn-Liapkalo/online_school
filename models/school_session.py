@@ -107,7 +107,7 @@ class SchoolSession(models.Model):
     def _check_dates(self):
         for session in self:
             if session.stop < session.start:
-                raise ValidationError('Class end must be after its start.')
+                raise ValidationError(self.env._('Class end must be after its start.'))
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -267,7 +267,7 @@ class SchoolAttendance(models.Model):
     @api.ondelete(at_uninstall=False)
     def _unlink_except_paid(self):
         if any(self.mapped('paid')):
-            raise UserError('Paid class records cannot be deleted. Cancel the payment first.')
+            raise UserError(self.env._('Paid class records cannot be deleted. Cancel the payment first.'))
 
     def action_mark_paid(self):
         self.write({'paid': True})

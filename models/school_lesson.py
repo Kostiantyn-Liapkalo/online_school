@@ -133,12 +133,12 @@ class SchoolLesson(models.Model):
         self.write({'state': 'draft'})
 
     # Constraints
-    @api.constrains('video_url')
+    @api.constrains('video_url', 'content_type')
     def _check_video_url(self):
         """Validate video URL format if provided."""
         for lesson in self:
             if lesson.video_url and lesson.content_type == 'video':
                 if not lesson.video_url.startswith(('http://', 'https://')):
                     raise ValidationError(
-                        'Video URL must start with http:// or https://'
+                        self.env._('Video URL must start with http:// or https://')
                     )

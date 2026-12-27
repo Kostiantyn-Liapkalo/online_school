@@ -26,7 +26,7 @@ class SchoolCourse(models.Model):
         required=True,
         copy=False,
         readonly=True,
-        default=lambda self: self.env['ir.sequence'].next_by_code('school.course')
+        default='New'
     )
     description = fields.Html(
         help='Detailed course description'
@@ -119,7 +119,14 @@ class SchoolCourse(models.Model):
         for course in self:
             if course.start_date and course.end_date:
                 if course.end_date < course.start_date:
-                    raise ValidationError('End date must be after start date.')
+                    raise ValidationError(self.env._('End date must be after start date.'))
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            if vals.get('code', 'New') == 'New':
+                vals['code'] = self.env['ir.sequence'].next_by_code('school.course') or 'New'
+        return super().create(vals_list)
 
     # Compute Methods
     @api.depends('lesson_ids')

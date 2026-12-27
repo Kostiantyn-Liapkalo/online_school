@@ -24,7 +24,7 @@ class SchoolEnrollment(models.Model):
         required=True,
         copy=False,
         readonly=True,
-        default=lambda self: self.env['ir.sequence'].next_by_code('school.enrollment')
+        default='New'
     )
 
     # Relations
@@ -105,6 +105,13 @@ class SchoolEnrollment(models.Model):
         default=True
     )
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            if vals.get('enrollment_number', 'New') == 'New':
+                vals['enrollment_number'] = self.env['ir.sequence'].next_by_code('school.enrollment') or 'New'
+        return super().create(vals_list)
+
     # Compute Methods
     @api.depends('student_id', 'course_id')
     def _compute_name(self):
@@ -128,7 +135,7 @@ class SchoolEnrollment(models.Model):
             ])
             if existing:
                 raise ValidationError(
-                    f'Student is already enrolled in this course.'
+                    self.env._('Student is already enrolled in this course.')
                 )
 
     # Actions

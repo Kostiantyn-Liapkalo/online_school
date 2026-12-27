@@ -11,12 +11,14 @@ An online school system for Odoo 19: courses, lessons, students, teachers, enrol
 2. [Installing on a server](#installing-on-a-server)
 3. [First login and roles](#first-login-and-roles)
 4. [Email setup for reminders](#email-setup-for-reminders)
-5. [Daily work, step by step](#daily-work-step-by-step)
-6. [Payment colors](#payment-colors)
-7. [Unpaid class reminders](#unpaid-class-reminders)
-8. [Upgrading the module](#upgrading-the-module)
-9. [Known limitations](#known-limitations)
-10. [Technical details](#technical-details)
+5. [Guide for the administrator-teacher](#guide-for-the-administrator-teacher)
+6. [Daily work, step by step](#daily-work-step-by-step)
+7. [Payment colors](#payment-colors)
+8. [Unpaid class reminders](#unpaid-class-reminders)
+9. [Upgrading the module](#upgrading-the-module)
+10. [Known limitations](#known-limitations)
+11. [Technical details](#technical-details)
+12. [Running the tests](#running-the-tests)
 
 ## Features
 
@@ -119,7 +121,7 @@ After installation, the main menu shows **Online School**. The `admin` user gets
 |---|---|
 | **School Administrator** | Everything: create and delete courses, students, teachers, classes, payments |
 | **School Teacher** | Views and edits courses, students and enrollments; creates and changes classes **of their own courses only**; marks attendance and payment |
-| **School Student** | Read-only; sees only their own enrollments and payments |
+| **School Student** | Read-only; sees only their own student record, enrollments and payments |
 
 Roles are inherited: an administrator also has teacher rights, and a teacher also has student rights.
 
@@ -127,7 +129,7 @@ Roles are inherited: an administrator also has teacher rights, and a teacher als
 
 1. Settings → Users & Companies → Users → **New**. Enter the name and email (this becomes the login) and save.
 2. Enable developer mode. Open Settings → Users & Companies → **Groups**, find the **School Student**, **School Teacher** or **School Administrator** group, click **Add a line** on the Users tab and add the user. Save.
-3. Odoo creates a contact for this user. When creating the student or teacher record, select that contact. This tells Odoo the records belong to this user.
+3. Odoo creates a contact for this user. When creating the student or teacher record, select that contact. This links the record to the user (shown in the **User** field), so the teacher sees their own classes and the student sees their own payments. The contact's *Salesperson* has nothing to do with it.
 
 Students and teachers can also be managed without an Odoo login: a record with a contact is enough.
 
@@ -141,6 +143,65 @@ Without this, reminders are created but **not sent**.
 4. Click **Test Connection**, then save.
 
 To check queued emails: Settings → Technical → Email → **Emails**.
+
+## Guide for the administrator-teacher
+
+This section is for a small school where one person runs everything: you are the administrator **and** you teach. The `admin` user already has the School Administrator role, which includes all teacher rights, so you do not need a second login. The detailed screens are described in [Daily work, step by step](#daily-work-step-by-step).
+
+### One-time setup (about 15 minutes)
+
+1. **Change the `admin` password**: avatar in the top right → My Preferences → Account Security.
+2. **Set your company details**: Settings → Companies → your company. Set the name, email and **currency**. New courses use the company currency for class prices, and the company email is the sender of payment reminders.
+3. **Connect email** so reminders actually leave Odoo: see [Email setup for reminders](#email-setup-for-reminders).
+4. **Register yourself as a teacher**: Online School → People → Teachers → New → in *Contact* select the contact of your `admin` user ("Administrator"; rename it to your own name in Contacts first if you like). The **User** field fills in with your login.
+5. **Create your courses**: Online School → Courses → All Courses → New. Choose yourself as *Main Teacher*, set **Price per Class** and click **Publish**.
+6. **Add lessons** (optional, course material): Online School → Courses → Lessons.
+
+### When a new student joins
+
+1. Online School → People → Students → New. Create the contact with an **email**, otherwise the student gets no payment reminders.
+2. Online School → Enrollments → Enroll Students: choose the course and the student(s) → **Enroll Students**. Students who are already enrolled in that course are skipped.
+3. Open each new enrollment and click **Activate**. Only active students are added to classes.
+4. If classes for this course are already scheduled, open each future class and click **Load Enrolled Students**.
+
+### Every week: plan the classes
+
+1. Online School → Schedule → Class Calendar. Use the week view.
+2. Click a time slot, enter the topic and the course, then save. The class lasts one hour by default; drag its edge to change it.
+3. All active students of the course are added to the class automatically.
+
+### After every class (1 minute)
+
+1. Open the class in the calendar.
+2. Switch off **Present** for absent students. Absences are not charged.
+3. Click **Mark as Held**. Every present student now owes the class price (red).
+4. If someone paid on the spot, click **Paid** on their line (green).
+
+If a class did not take place, click **Cancel** instead: nobody is charged.
+
+### When a student pays
+
+1. Online School → Schedule → Student Payments → list view → filter **Unpaid** → group by **Student**.
+2. Click **Paid** on every line the student paid for (or open the student and click the **Unpaid Classes** button).
+3. A mistake? Click **Cancel Payment** on that line.
+
+### Every month: check debts
+
+- Student Payments → filter **Unpaid** → group by **Student** shows who owes how much.
+- On a student record, **Tuition Debt** is the total amount owed and **Last Payment Reminder** shows when the last reminder email was sent.
+- Reminders are automatic: 5 or more unpaid classes, at most once a week. Sent emails are under Settings → Technical → Email → Emails (developer mode).
+
+### When a student finishes or leaves
+
+- Finished the course: open the enrollment → **Complete** → **Issue Certificate**, then Print → **Enrollment Certificate**.
+- Left the school: open the enrollment → **Drop**. The student is no longer added to new classes. Their unpaid classes stay unpaid until you mark them paid.
+- Taking a break: **Suspend**. Click **Activate** again when they return.
+
+### When you hire another teacher
+
+1. Create an Odoo user for them and add the **School Teacher** group (see [How to give someone access to Odoo](#first-login-and-roles)).
+2. Create the teacher record with the contact of that user, then set them as *Main Teacher* of their courses.
+3. They can plan and mark classes and payments of **their own courses only**. You still see everything.
 
 ## Daily work, step by step
 
@@ -257,5 +318,14 @@ Back up the production database before upgrading: `/web/database/manager` → **
 - **Dependencies**: base, mail, contacts, web_responsive (OCA/web)
 - **Models**: school.course, school.lesson, school.student, school.teacher, school.enrollment, school.session (class), school.attendance (student × class, payment)
 - **License**: LGPL-3
+
+## Running the tests
+
+```bash
+docker compose run --rm odoo odoo -d test_school -i online_school \
+    --test-enable --test-tags /online_school --stop-after-init --http-port 8070
+```
+
+Use a separate, throw-away database (`test_school` above): tests create records and users. Drop it afterwards with `docker compose exec db dropdb -U odoo test_school`.
 
 Author: **Kostiantyn Liapkalo**. Licensed under LGPL-3, see https://www.gnu.org/licenses/lgpl-3.0.en.html

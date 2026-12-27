@@ -66,6 +66,21 @@
         <field name="perm_unlink" eval="True"/>
     </record>
 
+    <!-- Students can only see their own student record; teachers see all students -->
+    <record id="rule_school_student_student" model="ir.rule">
+        <field name="name">Student: Own Student Record Only</field>
+        <field name="model_id" ref="model_school_student"/>
+        <field name="domain_force">[('user_id', '=', user.id)]</field>
+        <field name="groups" eval="[(4, ref('group_school_student'))]"/>
+    </record>
+
+    <record id="rule_school_student_teacher" model="ir.rule">
+        <field name="name">Teacher: All Students</field>
+        <field name="model_id" ref="model_school_student"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('group_school_teacher'))]"/>
+    </record>
+
     <!-- Students can only see their own class attendance and payments -->
     <record id="rule_school_attendance_student" model="ir.rule">
         <field name="name">Student: Own Attendance Only</field>
