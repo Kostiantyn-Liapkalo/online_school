@@ -24,16 +24,16 @@ class SchoolStudent(models.Model):
         required=True,
         copy=False,
         readonly=True,
-        default=lambda self: self.env['ir.sequence'].next_by_code('school.student')
+        default='New'
     )
 
     # Link to Partner
     user_id = fields.Many2one(
         'res.users',
         string='User',
-        related='partner_id.user_id',
+        compute='_compute_user_id',
         store=True,
-        readonly=True
+        help='Odoo user whose contact is linked to this record'
     )
     partner_id = fields.Many2one(
         'res.partner',
@@ -123,7 +123,20 @@ class SchoolStudent(models.Model):
         default=True
     )
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            if vals.get('student_number', 'New') == 'New':
+                vals['student_number'] = self.env['ir.sequence'].next_by_code('school.student') or 'New'
+        return super().create(vals_list)
+
     # Compute Methods
+    @api.depends('partner_id.user_ids.active')
+    def _compute_user_id(self):
+        for record in self:
+            users = record.partner_id.with_context(active_test=False).user_ids
+            record.user_id = users.filtered('active')[:1] or users[:1]
+
     def _compute_currency_id(self):
         for student in self:
             student.currency_id = self.env.company.currency_id
@@ -193,5 +206,5 @@ class SchoolStudent(models.Model):
             ])
             if existing:
                 raise ValidationError(
-                    f'This contact is already registered as a student.'
+                    self.env._('This contact is already registered as a student.')
                 )

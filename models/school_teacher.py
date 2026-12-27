@@ -20,16 +20,16 @@ class SchoolTeacher(models.Model):
         required=True,
         copy=False,
         readonly=True,
-        default=lambda self: self.env['ir.sequence'].next_by_code('school.teacher')
+        default='New'
     )
 
     # Link to Partner
     user_id = fields.Many2one(
         'res.users',
         string='User',
-        related='partner_id.user_id',
+        compute='_compute_user_id',
         store=True,
-        readonly=True
+        help='Odoo user whose contact is linked to this record'
     )
     partner_id = fields.Many2one(
         'res.partner',
@@ -109,7 +109,20 @@ class SchoolTeacher(models.Model):
         default=True
     )
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            if vals.get('teacher_number', 'New') == 'New':
+                vals['teacher_number'] = self.env['ir.sequence'].next_by_code('school.teacher') or 'New'
+        return super().create(vals_list)
+
     # Compute Methods
+    @api.depends('partner_id.user_ids.active')
+    def _compute_user_id(self):
+        for record in self:
+            users = record.partner_id.with_context(active_test=False).user_ids
+            record.user_id = users.filtered('active')[:1] or users[:1]
+
     @api.depends('course_ids')
     def _compute_course_count(self):
         """Count assigned courses."""
@@ -138,5 +151,5 @@ class SchoolTeacher(models.Model):
             ])
             if existing:
                 raise ValidationError(
-                    f'This contact is already registered as a teacher.'
+                    self.env._('This contact is already registered as a teacher.')
                 )
