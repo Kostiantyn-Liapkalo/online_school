@@ -14,11 +14,12 @@ An online school system for Odoo 19: courses, lessons, students, teachers, enrol
 5. [Guide for the administrator-teacher](#guide-for-the-administrator-teacher)
 6. [Daily work, step by step](#daily-work-step-by-step)
 7. [Payment colors](#payment-colors)
-8. [Unpaid class reminders](#unpaid-class-reminders)
-9. [Upgrading the module](#upgrading-the-module)
-10. [Known limitations](#known-limitations)
-11. [Technical details](#technical-details)
-12. [Running the tests](#running-the-tests)
+8. [Telegram lesson reminders](#telegram-lesson-reminders)
+9. [Unpaid class reminders](#unpaid-class-reminders)
+10. [Upgrading the module](#upgrading-the-module)
+11. [Known limitations](#known-limitations)
+12. [Technical details](#technical-details)
+13. [Running the tests](#running-the-tests)
 
 ## Features
 
@@ -30,11 +31,12 @@ An online school system for Odoo 19: courses, lessons, students, teachers, enrol
 | Enrollments | Student ↔ course, status, progress, grade, PDF certificate |
 | Schedule | Calendar of course classes, "held" marking, attendee list |
 | Payments | One record per student per class with price and payment; red / green / gray colors |
-| Reminders | Email to a student with 5 or more unpaid classes (at most once every 7 days) |
+| Reminders | Email to a student with 5 or more unpaid classes (at most once every 7 days); Telegram reminder before tomorrow's class |
+| Telegram | Sends class reminders through the OCA Telegram gateway at 17:00 Europe/Kyiv |
 
 ## Installing on a server
 
-The module requires **Odoo 19** and the third-party module **`web_responsive`** from [OCA/web](https://github.com/OCA/web/tree/19.0/web_responsive) (responsive backend). Online School will not install without `web_responsive`.
+The module requires **Odoo 19**, **`web_responsive`** from [OCA/web](https://github.com/OCA/web/tree/19.0/web_responsive), and **`mail_gateway` + `mail_gateway_telegram`** from [OCA/mail](https://github.com/OCA/mail/tree/19.0/mail_gateway). Online School will not install without these dependencies.
 
 ### Option A. New server with Docker (recommended)
 
@@ -50,7 +52,10 @@ For a clean Ubuntu 22.04/24.04 server.
    mkdir -p ~/odoo/addons && cd ~/odoo
    git clone https://github.com/Kostiantyn-Liapkalo/online_school.git addons/online_school
    git clone --depth 1 -b 19.0 https://github.com/OCA/web.git /tmp/oca_web
+   git clone --depth 1 -b 19.0 --filter=blob:none --sparse https://github.com/OCA/mail.git /tmp/oca_mail
+   git -C /tmp/oca_mail sparse-checkout set mail_gateway mail_gateway_telegram
    cp -r /tmp/oca_web/web_responsive addons/
+   mkdir -p oca && cp -r /tmp/oca_mail/mail_gateway /tmp/oca_mail/mail_gateway_telegram oca/
    ```
 3. Create `~/odoo/odoo.conf` with a master password. It protects the database manager (create, delete, back up databases), so choose a separate strong password:
    ```ini
@@ -81,6 +86,7 @@ For a clean Ubuntu 22.04/24.04 server.
          PASSWORD: CHANGE_PASSWORD
        volumes:
          - ./addons:/mnt/extra-addons
+         - ./oca:/mnt/oca:ro
          - ./odoo.conf:/etc/odoo/odoo.conf:ro
          - odoo-data:/var/lib/odoo
    volumes:
@@ -281,6 +287,27 @@ A paid record cannot be deleted; cancel the payment first.
 
 In the **Class Calendar**, a class is red if at least one present student has not paid for it.
 
+## Telegram lesson reminders
+
+At **17:00 Europe/Kyiv**, Odoo checks for classes scheduled tomorrow. For every active student in a planned class who has a linked Telegram account, it sends one Telegram message with:
+
+- the student's name;
+- the lesson date and Kyiv time;
+- the course, topic, lesson, and teacher.
+
+The message is sent through the OCA Telegram gateway (`mail_gateway_telegram`), not through a custom Telegram bot client. A student receives the reminder only once for each class.
+
+### Telegram setup
+
+1. Install OCA `mail_gateway` and `mail_gateway_telegram`.
+2. Create a Telegram bot with `@BotFather`.
+3. In Odoo open **Discuss → Settings → Gateways** and create a Telegram gateway with the bot token.
+4. Configure the webhook URL and start the webhook.
+5. Ask the student/parent to send `/start` to the bot. Odoo links the Telegram chat to the contact (`res.partner`).
+6. Make sure the student's contact has a Telegram gateway channel before the reminder runs.
+
+If several Telegram gateways exist, Online School uses the first Telegram gateway for the current company.
+
 ## Unpaid class reminders
 
 - When a student has **5 or more** unpaid classes, Odoo automatically sends them the email "Reminder: you have N unpaid classes" with the number of classes and the amount owed.
@@ -315,8 +342,10 @@ Back up the production database before upgrading: `/web/database/manager` → **
 ## Technical details
 
 - **Odoo**: 19.0
-- **Dependencies**: base, mail, contacts, web_responsive (OCA/web)
+- **Dependencies**: base, mail, contacts, web_responsive (OCA/web), mail_gateway_telegram (OCA/mail)
+- **Python dependencies for Telegram**: `python-telegram-bot==22.5`, `lottie==0.7.2`, `cairosvg==2.8.2`
 - **Models**: school.course, school.lesson, school.student, school.teacher, school.enrollment, school.session (class), school.attendance (student × class, payment)
+- **Scheduled actions**: unpaid class reminders, Telegram lesson reminders at 17:00 Europe/Kyiv
 - **License**: LGPL-3
 
 ## Running the tests

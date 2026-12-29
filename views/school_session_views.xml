@@ -46,6 +46,9 @@
                             <field name="payment_state" widget="badge" decoration-danger="payment_state == 'unpaid'" decoration-success="payment_state == 'paid'"/>
                         </group>
                     </group>
+                    <group string="Telegram Reminders" invisible="state != 'planned'">
+                        <field name="lesson_reminder_sent_ids" widget="many2many_tags" readonly="1"/>
+                    </group>
                     <notebook>
                         <page string="Attendance and Payments">
                             <field name="attendance_ids">

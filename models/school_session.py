@@ -1,8 +1,13 @@
 # -*- coding: utf-8 -*-
+import html
+import logging
 from datetime import timedelta
+from zoneinfo import ZoneInfo
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
+
+_logger = logging.getLogger(__name__)
 
 PAYMENT_STATES = [
     ('paid', 'Paid'),
@@ -16,6 +21,7 @@ PAYMENT_COLORS = {
 }
 REMINDER_THRESHOLD = 5
 REMINDER_INTERVAL_DAYS = 7
+LESSON_REMINDER_TIMEZONE = 'Europe/Kyiv'
 
 
 class SchoolSession(models.Model):
@@ -84,6 +90,15 @@ class SchoolSession(models.Model):
     payment_color = fields.Char(
         compute='_compute_payment_state'
     )
+    lesson_reminder_sent_ids = fields.Many2many(
+        'school.student',
+        'school_session_lesson_reminder_rel',
+        'session_id',
+        'student_id',
+        string='Telegram Reminders Sent To',
+        copy=False,
+        readonly=True
+    )
 
     @api.depends('start')
     def _compute_stop(self):
@@ -150,6 +165,92 @@ class SchoolSession(models.Model):
 
     def action_plan(self):
         self.write({'state': 'planned'})
+
+    @api.model
+    def _cron_send_lesson_reminders(self):
+        """Send Telegram reminders at 17:00 Europe/Kyiv for tomorrow's classes."""
+        try:
+            zone = ZoneInfo(LESSON_REMINDER_TIMEZONE)
+        except Exception:
+            zone = ZoneInfo('UTC')
+            _logger.exception('Unable to load timezone %s; using UTC', LESSON_REMINDER_TIMEZONE)
+        now_local = fields.Datetime.now().replace(tzinfo=ZoneInfo('UTC')).astimezone(zone)
+        if (now_local.hour, now_local.minute) != (17, 0):
+            return
+        tomorrow_local = now_local + timedelta(days=1)
+        tomorrow_start = tomorrow_local.replace(hour=0, minute=0, second=0, microsecond=0)
+        tomorrow_stop = tomorrow_start + timedelta(days=1)
+        domain = [
+            ('state', '=', 'planned'),
+            ('start', '>=', tomorrow_start.astimezone(ZoneInfo('UTC')).replace(tzinfo=None)),
+            ('start', '<', tomorrow_stop.astimezone(ZoneInfo('UTC')).replace(tzinfo=None)),
+        ]
+        sessions = self.sudo().search(domain)
+        if not sessions:
+            return
+        sessions._send_lesson_reminders()
+
+    def _send_lesson_reminders(self):
+        """Send one Telegram reminder to each connected student."""
+        gateway = self.env['mail.gateway'].sudo().search([
+            ('gateway_type', '=', 'telegram'),
+            ('company_id', '=', self.env.company.id),
+        ], limit=1)
+        if not gateway:
+            return
+        zone = ZoneInfo(LESSON_REMINDER_TIMEZONE)
+        for session in self:
+            students = session.attendance_ids.student_id.filtered(
+                lambda student: student.status == 'active' and student.active
+            )
+            students -= session.lesson_reminder_sent_ids
+            for student in students:
+                channels = student.partner_id.sudo().gateway_channel_ids.filtered(
+                    lambda channel: channel.gateway_id == gateway
+                )
+                if not channels:
+                    continue
+                body = self._get_lesson_reminder_body(student)
+                try:
+                    student.partner_id.message_post(
+                        body=body,
+                        message_type='comment',
+                        subtype_xmlid='mail.mt_note',
+                        gateway_notifications=[{
+                            'partner_id': student.partner_id.id,
+                            'channel_type': 'gateway',
+                            'gateway_channel_id': channels[:1].id,
+                        }],
+                    )
+                    session.lesson_reminder_sent_ids = [(4, student.id)]
+                except Exception:
+                    _logger.exception(
+                        'Unable to send Telegram lesson reminder for session %s, student %s',
+                        session.id,
+                        student.id,
+                    )
+
+    def _get_lesson_reminder_body(self, student):
+        """Build the student-specific reminder shown in Telegram."""
+        session = self.sudo()
+        local_start = session.start.replace(tzinfo=ZoneInfo('UTC')).astimezone(ZoneInfo(LESSON_REMINDER_TIMEZONE))
+        date_text = local_start.strftime('%d.%m.%Y')
+        time_text = local_start.strftime('%H:%M')
+        lines = [
+            '<p><strong>Lesson reminder</strong></p>',
+            f'<p>Hello <strong>{html.escape(student.name or "")}</strong>, you are expected at the lesson tomorrow.</p>',
+            '<ul>',
+            f'<li><strong>Date:</strong> {date_text}</li>',
+            f'<li><strong>Time:</strong> {time_text} (Kyiv time)</li>',
+            f'<li><strong>Course:</strong> {html.escape(session.course_id.name or "")}</li>',
+            f'<li><strong>Topic:</strong> {html.escape(session.name or "")}</li>',
+        ]
+        if session.lesson_id:
+            lines.append(f'<li><strong>Lesson:</strong> {html.escape(session.lesson_id.name or "")}</li>')
+        if session.teacher_id.partner_id.name:
+            lines.append(f'<li><strong>Teacher:</strong> {html.escape(session.teacher_id.partner_id.name)}</li>')
+        lines.append('</ul>')
+        return ''.join(lines)
 
 
 class SchoolAttendance(models.Model):

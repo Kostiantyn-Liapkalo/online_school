@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Online School',
-    'version': '19.0.1.0.1',
+    'version': '19.0.1.0.2',
     'category': 'Education',
     'summary': 'Online Learning Management System',
     'description': """
@@ -37,7 +37,7 @@ through the dedicated menu.
     'author': 'Kostiantyn Liapkalo',
     'website': 'https://github.com/kostiantyn-liapkalo',
     'license': 'LGPL-3',
-    'depends': ['base', 'mail', 'contacts', 'web_responsive'],
+    'depends': ['base', 'mail', 'contacts', 'web_responsive', 'mail_gateway_telegram'],
     'data': [
         'security/school_security.xml',
         'security/ir.model.access.csv',
